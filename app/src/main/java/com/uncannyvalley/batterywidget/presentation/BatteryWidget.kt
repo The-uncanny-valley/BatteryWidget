@@ -22,6 +22,13 @@ class BatteryWidget: AppWidgetProvider() {
         }
     }
 
+    // check if widget data is stale (default: 10 minutes)
+    private fun isDataStale(context: Context, maxAgeMillis: Long = 10 * 60 * 1000): Boolean {
+        val prefs = context.getSharedPreferences("battery_widget_prefs", Context.MODE_PRIVATE)
+        val lastUpdate = prefs.getLong("last_update_time", 0L)
+        return System.currentTimeMillis() - lastUpdate > maxAgeMillis
+    }
+
     override fun onUpdate(
         context: Context?,
         appWidgetManager: AppWidgetManager?,
@@ -30,13 +37,20 @@ class BatteryWidget: AppWidgetProvider() {
         if (context != null && appWidgetManager != null && appWidgetIds != null) {
             val repository = BatteryStatusRepositoryImpl()
             for (id in appWidgetIds) {
+                val isStale = isDataStale(context)
                 val status = repository.getBatteryStatus(context)
-                val iconRes = BatteryIconMapper.getIconRes(status)
+
+                val iconRes = if (isStale) {
+                    R.drawable.ic_battery_unknown
+                } else {
+                    BatteryIconMapper.getIconRes(status)
+                }
+
+                val batteryText = if (isStale) "?" else "${status.percent}%"
 
                 val views = RemoteViews(context.packageName, R.layout.widget_battery).apply {
-                    setTextViewText(R.id.batteryText,
-                        if (status.percent >= 0) "${status.percent}%" else "--%"
-                    )
+
+                    setTextViewText(R.id.batteryText, batteryText)
                     setImageViewResource(R.id.batteryIcon, iconRes)
 
                     val intent = Intent(context, BatteryWidget::class.java).apply {
@@ -63,20 +77,24 @@ class BatteryWidget: AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, BatteryWidget::class.java))
             val repository = BatteryStatusRepositoryImpl()
+
             for (id in ids) {
+                val isStale = isDataStale(context)
                 val status = repository.getBatteryStatus(context)
 
-                val iconRes = BatteryIconMapper.getIconRes(status)
-                val views = RemoteViews(context.packageName, R.layout.widget_battery)
+                val iconRes = if (isStale) {
+                    R.drawable.ic_battery_unknown
+                } else BatteryIconMapper.getIconRes(status)
 
-                views.setTextViewText(
-                    R.id.batteryText, if (status.percent >= 0) "${status.percent}%" else "--%"
-                )
+                val batteryText = if (isStale) "?" else "${status.percent}%"
+
+                val views = RemoteViews(context.packageName, R.layout.widget_battery)
+                views.setTextViewText(R.id.batteryText, batteryText)
                 views.setImageViewResource(R.id.batteryIcon, iconRes)
                 manager.updateAppWidget(id, views)
 
                 // save timestamp
-                saveLastUpdateTime(context)
+                if (!isStale) saveLastUpdateTime(context)
             }
         }
     }
