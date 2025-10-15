@@ -10,8 +10,18 @@ import android.widget.RemoteViews
 import com.uncannyvalley.batterywidget.R
 import com.uncannyvalley.batterywidget.data.BatteryStatusRepositoryImpl
 import com.uncannyvalley.batterywidget.domain.BatteryIconMapper
+import androidx.core.content.edit
 
 class BatteryWidget: AppWidgetProvider() {
+
+    // helper: save the last update timestamp
+    private fun saveLastUpdateTime(context: Context) {
+        val prefs = context.getSharedPreferences("battery_widget_prefs", Context.MODE_PRIVATE)
+        prefs.edit {
+            putLong("last_update_time", System.currentTimeMillis())
+        }
+    }
+
     override fun onUpdate(
         context: Context?,
         appWidgetManager: AppWidgetManager?,
@@ -40,6 +50,9 @@ class BatteryWidget: AppWidgetProvider() {
                 }
 
                 appWidgetManager.updateAppWidget(id, views)
+
+                // save timestamp after successful update
+                saveLastUpdateTime(context)
             }
         }
     }
@@ -55,11 +68,15 @@ class BatteryWidget: AppWidgetProvider() {
 
                 val iconRes = BatteryIconMapper.getIconRes(status)
                 val views = RemoteViews(context.packageName, R.layout.widget_battery)
+
                 views.setTextViewText(
                     R.id.batteryText, if (status.percent >= 0) "${status.percent}%" else "--%"
                 )
                 views.setImageViewResource(R.id.batteryIcon, iconRes)
                 manager.updateAppWidget(id, views)
+
+                // save timestamp
+                saveLastUpdateTime(context)
             }
         }
     }
